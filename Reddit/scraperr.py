@@ -134,6 +134,10 @@ HEADERS = {
     "User-Agent": "MedLeadScraper/1.0 (educational research project)"
 }
 
+# Supabase configuration
+SUPABASE_URL = "https://ndhovarcyqckyivpulgh.supabase.co"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kaG92YXJjeXFja3lpdnB1bGdoIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3NzUyMzEyNCwiZXhwIjoyMDkzMDk5MTI0fQ.8cG2bjZaQ0_V3Bh4_KauvHNPD1Wio6HElWuQ7_31axM"  
+
 # Reddit public .json rate limit: ~1 request per 2 seconds to be safe
 REQUEST_DELAY = 2.0
 
@@ -290,7 +294,7 @@ def build_lead_from_post(post: dict, subreddit: str,
         "pain_point": full_complaint,         # The actual complaint text
         "email": None,
         "phone": None,
-        "source": f"reddit:r/{subreddit}",
+        "source": "Reddit",
         "created_at": datetime.fromtimestamp(
             post.get("created_utc", 0), tz=timezone.utc
         ).isoformat(),
@@ -321,7 +325,7 @@ def build_lead_from_comment(cdata: dict, subreddit: str,
         "pain_point": body,                   # The actual complaint text
         "email": None,
         "phone": None,
-        "source": f"reddit:r/{subreddit}",
+        "source": "Reddit",
         "created_at": datetime.fromtimestamp(
             cdata.get("created_utc", 0), tz=timezone.utc
         ).isoformat(),
@@ -351,13 +355,37 @@ def save_json(data, filepath: str):
     print(f"[SAVED] {filepath}  ({len(data)} records)")
 
 
+def upload_to_supabase(leads: list[dict], url: str, key: str, table: str = "leads2"):
+    """Upload leads to Supabase table."""
+    if key == "YOUR_SUPABASE_ANON_KEY_HERE":
+        print("[SKIP] Supabase key not set. Skipping upload.")
+        return
+
+    endpoint = f"{url}/rest/v1/{table}"
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+    }
+
+    try:
+        resp = requests.post(endpoint, json=leads, headers=headers, timeout=30)
+        if resp.status_code in [200, 201]:
+            print(f"[OK] Uploaded {len(leads)} leads to Supabase table '{table}'")
+        else:
+            print(f"[ERROR] Upload failed: {resp.status_code} {resp.text}")
+    except requests.RequestException as e:
+        print(f"[ERROR] Upload exception: {e}")
+
+
 def print_summary(leads: list[dict]):
     """Print a quick summary table of leads by subreddit and category."""
     from collections import Counter
     sub_counts = Counter()
     cat_counts = Counter()
     for lead in leads:
-        sub_counts[lead["source"]] += 1
+        sub_counts[lead["_meta"]["subreddit"]] += 1
         for m in lead.get("_meta", {}).get("classification", []):
             cat_counts[m["category"]] += 1
 
@@ -366,7 +394,7 @@ def print_summary(leads: list[dict]):
     print(f"{'='*60}")
     print("\n  By Subreddit:")
     for sub, cnt in sub_counts.most_common():
-        print(f"    {sub:<35} {cnt:>5}")
+        print(f"    r/{sub:<30} {cnt:>5}")
     print("\n  By Pain-Point Category:")
     for cat, cnt in cat_counts.most_common():
         print(f"    {cat:<35} {cnt:>5}")
@@ -447,13 +475,20 @@ def main():
 
     # Save Supabase-ready version (no _meta, matches DB schema exactly)
     supabase_file = args.output.replace(".json", "_supabase.json")
-    save_json(strip_meta(unique_leads), supabase_file)
+    supabase_leads = strip_meta(unique_leads)
+    save_json(supabase_leads, supabase_file)
+
+    # Upload to Supabase from the JSON file
+    with open(supabase_file, "r", encoding="utf-8") as f:
+        leads_to_upload = json.load(f)
+    upload_to_supabase(leads_to_upload, SUPABASE_URL, SUPABASE_KEY)
 
     print_summary(unique_leads)
 
-    print("[DONE] Two files written:")
+    print("[DONE] Files written and upload attempted:")
     print(f"    1. {args.output:<30}  <- full data + metadata")
     print(f"    2. {supabase_file:<30}  <- Supabase-ready (matches DB schema)")
+    print("    3. Uploaded to Supabase table 'leads2' (if key provided)")
 
 
 if __name__ == "__main__":
