@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-05-05T12:02:53.653658",
+  "total_answers_scanned": 23,
+  "total_leads_identified": 15,
+  "high_confidence_leads": 2,
+  "category_distribution": {
+    "TOXICITY & MENTAL HEALTH": 4,
+    "ARCA SPARK": 13,
+    "ARCA PULSE": 3,
+    "GENERAL SCUT WORK": 3
+  },
+  "product_fit_opportunities": {
+    "ARCA SPARK": 14,
+    "ARCA PULSE": 3,
+    "STUDENT ANALYTICS": 0
+  },
+  "top_recurring_pain_points": {
+    "electronic medical record": 9,
+    "documentation": 5,
+    "documenting": 4,
+    "chart": 4,
+    "medical record": 4,
+    "charting": 4,
+    "paperwork": 3,
+    "burnout": 3,
+    "note": 2,
+    "notes": 2
+  }
+}
